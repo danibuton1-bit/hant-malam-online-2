@@ -1,5 +1,5 @@
 // All game art is generated as SVG strings: reused by React (inline, animated) and the 3D scene (as images).
-export type CharId = "raka" | "aisyah" | "qila" | "nabila";
+export type CharId = "raka" | "aisyah" | "qila" | "nabila" | "overlord";
 
 type Look = { nama: string; desc: string; top: string; topShade: string; torch: string };
 export const CHARACTERS: Record<CharId, Look> = {
@@ -7,6 +7,7 @@ export const CHARACTERS: Record<CharId, Look> = {
   aisyah: { nama: "AISYAH", desc: "Pemburu ceria berhijab pink dengan senter emas.", top: "#f4a9c6", topShade: "#e08aac", torch: "#e7b62c" },
   qila: { nama: "QILA", desc: "Pemburu tangguh berhijab hitam, baju belang hijau.", top: "#2f9f95", topShade: "#24827a", torch: "#2a2a2e" },
   nabila: { nama: "NABILA", desc: "Pemburu kalem berhijab dan jaket lavender.", top: "#b9a2e3", topShade: "#9c84cf", torch: "#2a2a2e" },
+  overlord: { nama: "OVERLORD", desc: "Pemburu legendaris berjubah. Model 3D penuh dengan animasi.", top: "#2a2234", topShade: "#1a1522", torch: "#c9a24a" },
 };
 export const CHAR_IDS = Object.keys(CHARACTERS) as CharId[];
 export const isChar = (v: unknown): v is CharId => typeof v === "string" && v in CHARACTERS;
@@ -161,7 +162,17 @@ ${face({ iris: "#8a6234", girl: true, mood: "senyum" })}
 <path d="M28 50 Q28 25 50 25 Q72 25 72 50 Q68 33 50 31 Q32 33 28 50Z" fill="#c4adec" stroke="#9c84cf" stroke-width=".6"/>
 <path d="M36 21 q14 -6 28 0" stroke="#ddd0f6" stroke-width="2" fill="none" stroke-linecap="round"/>`;
 }
-const BODIES: Record<CharId, () => string> = { raka, aisyah, qila, nabila };
+function overlord() {
+  return `
+<path d="M22 138 L30 70 Q50 60 70 70 L78 138Z" fill="#2a2234" stroke="${INK}" stroke-width="1"/>
+<path d="M50 66 L50 138" stroke="#c9a24a" stroke-width="2"/>
+<path d="M30 76 Q50 86 70 76" stroke="#c9a24a" stroke-width="2.5" fill="none"/>
+<path d="M28 56 Q26 18 50 16 Q74 18 72 56 Q70 72 50 74 Q30 72 28 56Z" fill="#1a1522" stroke="${INK}" stroke-width="1"/>
+<ellipse cx="50" cy="50" rx="15" ry="17" fill="#0b080e"/>
+<ellipse cx="44" cy="49" rx="3" ry="2" fill="#ffcf4a"/><ellipse cx="56" cy="49" rx="3" ry="2" fill="#ffcf4a"/>
+<path d="M36 18 L40 6 L46 16 L50 4 L54 16 L60 6 L64 18" fill="#c9a24a" stroke="${INK}" stroke-width=".8"/>`;
+}
+const BODIES: Record<CharId, () => string> = { raka, aisyah, qila, nabila, overlord };
 
 export function characterSvg(id: CharId): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-6 0 112 142"><ellipse cx="50" cy="138" rx="26" ry="3.5" fill="#000" opacity=".35"/><g class="hm-body" style="transform-origin:50px 138px">${BODIES[id]()}</g></svg>`;

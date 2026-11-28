@@ -1,13 +1,17 @@
 // Articulated low-poly 3D hunters (legs, arms, head) so other players see real walking, looking and emotes.
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import type { CharId } from "./art";
+import overlordGlb from "@/assets/models/overlord.glb.asset.json";
 
 type Pal = { cover: number; top: number; pants: number; shoe: number; skirt?: number; hair?: number; pack?: number; torch: number; iris: string; girl: boolean };
 const PAL: Record<CharId, Pal> = {
   raka: { cover: 0x17171b, top: 0x1b1b20, pants: 0x1f1f24, shoe: 0x141416, hair: 0x7a4a2a, torch: 0x2a2a2e, iris: "#4a3426", girl: false },
   aisyah: { cover: 0xf6b6cf, top: 0xf4a9c6, pants: 0x141416, shoe: 0xf2a6c4, skirt: 0xe37fa7, torch: 0xe7b62c, iris: "#6b3a30", girl: true },
   qila: { cover: 0x111114, top: 0x2f9f95, pants: 0x18181c, shoe: 0x1a1a1e, torch: 0x2a2a2e, iris: "#4a3426", girl: true },
+  overlord: { cover: 0x1a1522, top: 0x2a2234, pants: 0x1a1522, shoe: 0x111111, torch: 0xc9a24a, iris: "#ffcf4a", girl: false },
   nabila: { cover: 0xb9a2e3, top: 0xa58bd6, pants: 0x7d63b8, shoe: 0x6a51a3, pack: 0x151518, torch: 0x2a2a2e, iris: "#4a3426", girl: true },
 };
 const SKIN = 0xf6d5bd;
@@ -61,7 +65,34 @@ export function nameTag(name: string, color = "#f4efe6") {
 
 export type Avatar = { root: THREE.Group; update: (o: { dt: number; t: number; moving: boolean; pitch: number; emote: string | null }) => void };
 
+/** Rigged GLB characters: loaded once, cloned per player, scaled to hunter height. */
+const GLB_URL: Partial<Record<CharId, string>> = { overlord: overlordGlb.url };
+export const GLB_HEIGHT = 1.6;
+const glbCache: Record<string, Promise<GLTF>> = {};
+function loadGlb(url: string) { return (glbCache[url] ??= new GLTFLoader().loadAsync(url)); }
+
+function buildGlbAvatar(url: string): Avatar {
+  const root = new THREE.Group();
+  let mixer: THREE.AnimationMixer | null = null; let action: THREE.AnimationAction | null = null; let model: THREE.Object3D | null = null;
+  loadGlb(url).then((g) => {
+    model = cloneSkinned(g.scene);
+    const box = new THREE.Box3().setFromObject(model); const h = box.max.y - box.min.y || 1;
+    const k = GLB_HEIGHT / h; model.scale.setScalar(k); model.position.y = -box.min.y * k;
+    model.rotation.y = Math.PI; // GLB faces +Z; hunters face -Z
+    model.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.frustumCulled = false; m.castShadow = true; } });
+    root.add(model);
+    if (g.animations[0]) { mixer = new THREE.AnimationMixer(model); action = mixer.clipAction(g.animations[0]); action.play(); }
+  }).catch((e) => console.warn("GLB avatar failed", e));
+  let speed = 0;
+  const update: Avatar["update"] = ({ dt, moving, emote }) => {
+    speed += ((moving || emote ? 1 : 0.15) - speed) * Math.min(1, dt * 6);
+    if (action) action.timeScale = speed; mixer?.update(dt);
+  };
+  return { root, update };
+}
+
 export function buildAvatar(id: CharId, mat: (p: THREE.MeshStandardMaterialParameters) => THREE.Material, low: boolean): Avatar {
+  const glb = GLB_URL[id]; if (glb) return buildGlbAvatar(glb);
   const P = PAL[id]; const seg = low ? 6 : 12;
   const m = (color: number) => mat({ color, roughness: 0.85 });
   // rounded, smooth-shaded shapes everywhere: no hard cube edges
